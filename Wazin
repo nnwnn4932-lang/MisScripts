@@ -1,0 +1,244 @@
+local Player = game.Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+local RunService = game:GetService("RunService")
+
+-- Limpieza de versiones previas
+if PlayerGui:FindFirstChild("RobloxUltraMenu_V9") then
+    PlayerGui.RobloxUltraMenu_V9:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RobloxUltraMenu_V9"
+ScreenGui.Parent = PlayerGui
+ScreenGui.ResetOnSpawn = false
+
+-- Variables Globales
+local lastPosition = nil
+local glueConnection = nil
+local flyPlatform = nil
+local lockDownPlatform = nil
+local isMinimized = false
+
+local lockCoords = Vector3.new(-27.726036, 54.979973, -39.926445) -- Coordenadas de Lock Fly
+local lockDownCoords = Vector3.new(-29.647816, 27.713057, -40.658329) -- Tus nuevas coordenadas
+
+-- ==========================================
+-- INTERFAZ PRINCIPAL (ESTILO CRISTAL)
+-- ==========================================
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+MainFrame.BackgroundTransparency = 0.4 
+MainFrame.Position = UDim2.new(0.5, -110, 0.4, -140)
+MainFrame.Size = UDim2.new(0, 240, 0, 320)
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.ClipsDescendants = true
+
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 20)
+local Stroke = Instance.new("UIStroke", MainFrame)
+Stroke.Thickness = 2
+Stroke.Color = Color3.fromRGB(255, 255, 255)
+Stroke.Transparency = 0.8
+
+local Title = Instance.new("TextLabel")
+Title.Parent = MainFrame
+Title.Size = UDim2.new(1, 0, 0, 45)
+Title.BackgroundTransparency = 1
+Title.Font = Enum.Font.GothamBold
+Title.Text = "PREMIUM MENU V9"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 18
+
+local ContentFrame = Instance.new("Frame")
+ContentFrame.Name = "ContentFrame"
+ContentFrame.Parent = MainFrame
+ContentFrame.Size = UDim2.new(1, 0, 1, -45)
+ContentFrame.Position = UDim2.new(0, 0, 0, 45)
+ContentFrame.BackgroundTransparency = 1
+
+-- SISTEMA DE PESTAÑAS
+local TabHolder = Instance.new("Frame")
+TabHolder.Parent = ContentFrame
+TabHolder.BackgroundTransparency = 1
+TabHolder.Position = UDim2.new(0, 10, 0, 5)
+TabHolder.Size = UDim2.new(1, -20, 0, 35)
+Instance.new("UIListLayout", TabHolder).FillDirection = Enum.FillDirection.Horizontal
+Instance.new("UIListLayout", TabHolder).Padding = UDim.new(0, 5)
+
+local PageJuego = Instance.new("ScrollingFrame")
+PageJuego.Parent = ContentFrame
+PageJuego.Position = UDim2.new(0, 10, 0, 50)
+PageJuego.Size = UDim2.new(1, -20, 1, -60)
+PageJuego.BackgroundTransparency = 1
+PageJuego.Visible = true
+PageJuego.ScrollBarThickness = 0
+Instance.new("UIListLayout", PageJuego).Padding = UDim.new(0, 8)
+
+local PageEntreno = Instance.new("ScrollingFrame")
+PageEntreno.Parent = ContentFrame
+PageEntreno.Position = UDim2.new(0, 10, 0, 50)
+PageEntreno.Size = UDim2.new(1, -20, 1, -60)
+PageEntreno.BackgroundTransparency = 1
+PageEntreno.Visible = false
+PageEntreno.ScrollBarThickness = 0
+Instance.new("UIListLayout", PageEntreno).Padding = UDim.new(0, 8)
+
+-- ==========================================
+-- FUNCIONES PARA CREAR BOTONES
+-- ==========================================
+local function AddToggle(parent, text, callback)
+    local enabled = false
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -5, 0, 38)
+    btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    btn.BackgroundTransparency = 0.9
+    btn.Text = text .. ": OFF"
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamSemibold
+    btn.Parent = parent
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+    
+    btn.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        btn.BackgroundTransparency = enabled and 0.5 or 0.9
+        btn.BackgroundColor3 = enabled and Color3.fromRGB(0, 255, 120) or Color3.fromRGB(255, 255, 255)
+        btn.Text = text .. (enabled and ": ON" or ": OFF")
+        callback(enabled)
+    end)
+end
+
+-- ==========================================
+-- OPCIONES: ÁREA DE JUEGO
+-- ==========================================
+
+-- NUEVA OPCIÓN: LOCK ABAJO (CONGELADO TOTAL)
+AddToggle(PageJuego, "Lock Abajo", function(v)
+    local char = Player.Character
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if v then
+        lastPosition = root.CFrame
+        -- Crear plataforma pequeña
+        lockDownPlatform = Instance.new("Part", workspace)
+        lockDownPlatform.Size = Vector3.new(6, 1, 6)
+        lockDownPlatform.Position = lockDownCoords - Vector3.new(0, 3.5, 0)
+        lockDownPlatform.Anchored = true
+        lockDownPlatform.Transparency = 0.5
+        lockDownPlatform.Material = Enum.Material.Glass
+        
+        -- TP y Bloqueo de movimiento
+        root.CFrame = CFrame.new(lockDownCoords)
+        task.wait(0.1)
+        root.Anchored = true -- Aquí se bloquea por completo
+    else
+        root.Anchored = false -- Desbloquear
+        if lockDownPlatform then lockDownPlatform:Destroy() lockDownPlatform = nil end
+        if lastPosition then root.CFrame = lastPosition end
+    end
+end)
+
+AddToggle(PageJuego, "Velocidad 100", function(v)
+    if Player.Character and Player.Character:FindFirstChild("Humanoid") then
+        Player.Character.Humanoid.WalkSpeed = v and 100 or 16
+    end
+end)
+
+AddToggle(PageJuego, "Lock Fly (Arriba)", function(v)
+    local root = Player.Character.HumanoidRootPart
+    if v then
+        lastPosition = root.CFrame
+        flyPlatform = Instance.new("Part", workspace)
+        flyPlatform.Size = Vector3.new(12, 1, 12)
+        flyPlatform.Position = lockCoords - Vector3.new(0, 3.5, 0)
+        flyPlatform.Anchored = true
+        flyPlatform.Transparency = 0.5
+        root.CFrame = CFrame.new(lockCoords)
+    else
+        if flyPlatform then flyPlatform:Destroy() flyPlatform = nil end
+        if lastPosition then root.CFrame = lastPosition end
+    end
+end)
+
+AddToggle(PageJuego, "TP Pegado al Torso", function(v)
+    local char = Player.Character
+    if v then
+        lastPosition = char.HumanoidRootPart.CFrame
+        local target, dist = nil, math.huge
+        for _, p in pairs(game.Players:GetPlayers()) do
+            if p ~= Player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                local d = (char.HumanoidRootPart.Position - p.Character.HumanoidRootPart.Position).Magnitude
+                if d < dist then dist = d target = p end
+            end
+        end
+        if target then
+            glueConnection = RunService.Heartbeat:Connect(function()
+                if target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+                    char.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame
+                end
+            end)
+        end
+    else
+        if glueConnection then glueConnection:Disconnect() glueConnection = nil end
+        if lastPosition then char.HumanoidRootPart.CFrame = lastPosition end
+    end
+end)
+
+-- OPCIONES: ÁREA DE ENTRENO
+AddToggle(PageEntreno, "Auto-Clicker", function(v) print("AutoClick:", v) end)
+
+-- ==========================================
+-- CONTROLES DE VENTANA
+-- ==========================================
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 25, 0, 25)
+CloseBtn.Position = UDim2.new(1, -35, 0, 10)
+CloseBtn.Text = "X"
+CloseBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.Parent = MainFrame
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(1, 0)
+CloseBtn.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
+
+local MiniBtn = Instance.new("TextButton")
+MiniBtn.Size = UDim2.new(0, 25, 0, 25)
+MiniBtn.Position = UDim2.new(1, -65, 0, 10)
+MiniBtn.Text = "-"
+MiniBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+MiniBtn.BackgroundTransparency = 0.7
+MiniBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MiniBtn.Font = Enum.Font.GothamBold
+MiniBtn.Parent = MainFrame
+Instance.new("UICorner", MiniBtn).CornerRadius = UDim.new(1, 0)
+
+MiniBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    if isMinimized then
+        ContentFrame.Visible = false
+        MainFrame:TweenSize(UDim2.new(0, 240, 0, 45), "Out", "Quad", 0.3, true)
+        MiniBtn.Text = "+"
+    else
+        MainFrame:TweenSize(UDim2.new(0, 240, 0, 320), "Out", "Quad", 0.3, true)
+        task.wait(0.3)
+        ContentFrame.Visible = true
+        MiniBtn.Text = "-"
+    end
+end)
+
+local function CreateTab(text, target, other)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.5, -3, 1, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    btn.BackgroundTransparency = 0.8
+    btn.Text = text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextSize = 8
+    btn.Parent = TabHolder
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+    btn.MouseButton1Click:Connect(function() target.Visible = true other.Visible = false end)
+end
+
+CreateTab("JUEGO", PageJuego, PageEntreno)
+CreateTab("ENTRENO", PageEntreno, PageJuego)
